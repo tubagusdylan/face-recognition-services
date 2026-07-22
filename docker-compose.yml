@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  face-api:
+    build: .
+    container_name: egi-face-recog-service
+    ports:
+      - "8000:8000"
+    environment:
+      - API_KEY=my_secure_api_key_123
+      - SIM_THRESHOLD=0.80
+      - MIN_QUALITY_SCORE=60.0
+      - BLUR_THRESHOLD=80.0
+      - BRIGHTNESS_THRESHOLD=50.0
+      - LIVENESS_THRESHOLD=0.60
+    restart: always
