@@ -282,14 +282,16 @@ cd /var/www/absen/face-recognition-services
 **Cara 1 — perintah langsung (cepat):**
 
 ```bash
-pm2 start ./venv/bin/gunicorn \
-  --name face-api \
+cd /var/www/face-recognition
+
+pm2 start .venv/bin/gunicorn \
+  --name face-recognition \
   --interpreter none \
   -- \
-  -w 2 \
   -k uvicorn.workers.UvicornWorker \
-  -b 127.0.0.1:9000 \
-  main:app
+  -w 2 \
+  -b 0.0.0.0:9000 \
+  app.main:app
 ```
 
 **Cara 2 — file ecosystem (lebih rapi, disarankan):**
