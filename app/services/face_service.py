@@ -14,6 +14,7 @@ from app.utils.errors import (
 from app.utils.pose import estimate_head_pose
 from app.utils.quality import calculate_blur, calculate_brightness, calculate_quality_score
 from app.services.liveness_service import LivenessService
+from app.services.gallery_store import GallerySnapshot
 
 class FaceService:
     _instance = None
@@ -178,4 +179,59 @@ class FaceService:
             "matched": matched,
             "similarity": round(similarity, 4),
             "liveness": liveness
+        }
+
+    def identify_face(self, image: np.ndarray, gallery: GallerySnapshot) -> dict:
+        """Identify one live face against the scoped in-memory 1:N gallery."""
+        face_data = self.get_face_features(image)
+        liveness, liveness_score = self.liveness_service.is_live(image, face_data["bbox"])
+        current_embedding = np.asarray(face_data["embedding"], dtype=np.float32)
+        norm = float(np.linalg.norm(current_embedding))
+        if norm <= 0:
+            return {
+                "matched": False,
+                "similarity": 0.0,
+                "liveness": bool(liveness),
+                "employee_id": None,
+                "reason_code": "invalid_embedding",
+            }
+        current_embedding /= norm
+
+        if not liveness:
+            logger.info("Face identification rejected by liveness: %.4f", liveness_score)
+            return {
+                "matched": False,
+                "similarity": 0.0,
+                "liveness": False,
+                "employee_id": None,
+                "reason_code": "liveness_failed",
+            }
+
+        if gallery.entry_count == 0:
+            return {
+                "matched": False,
+                "similarity": 0.0,
+                "liveness": True,
+                "employee_id": None,
+                "reason_code": "gallery_empty",
+            }
+
+        scores = gallery.matrix @ current_embedding
+        best_index = int(np.argmax(scores))
+        similarity = float(np.clip(scores[best_index], 0.0, 1.0))
+        matched = similarity >= settings.SIM_THRESHOLD
+        logger.info(
+            "Face Identification Match: %s - Similarity: %.4f (Threshold: %.4f) - Liveness: %s",
+            matched,
+            similarity,
+            settings.SIM_THRESHOLD,
+            liveness,
+        )
+
+        return {
+            "matched": matched,
+            "similarity": round(similarity, 4),
+            "liveness": True,
+            "employee_id": gallery.employee_ids[best_index] if matched else None,
+            "reason_code": None if matched else "no_match",
         }

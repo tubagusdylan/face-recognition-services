@@ -33,12 +33,15 @@ app.add_middleware(LoggingMiddleware)
 # Exception handler for custom business logic exceptions
 @app.exception_handler(FaceAPIException)
 async def face_api_exception_handler(request: Request, exc: FaceAPIException):
+    headers = {"Retry-After": "60"} if exc.status_code == 503 else None
     return JSONResponse(
         status_code=exc.status_code,
         content={
             "success": False,
-            "detail": exc.message
-        }
+            "detail": exc.message,
+            "reason_code": exc.reason_code,
+        },
+        headers=headers,
     )
 
 # Exception handler for general internal server errors to prevent leaking raw tracebacks

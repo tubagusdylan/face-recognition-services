@@ -1,4 +1,6 @@
-from fastapi import Security, HTTPException, status
+from secrets import compare_digest
+
+from fastapi import Header, Security, HTTPException, status
 from fastapi.security.api_key import APIKeyHeader
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.config.settings import settings
@@ -32,10 +34,24 @@ def verify_api_key(
             detail="API Key is missing. Provide 'X-API-KEY' header or 'Authorization: Bearer <key>'."
         )
         
-    if token != settings.API_KEY:
+    if not compare_digest(str(token), str(settings.API_KEY)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid API Key."
         )
         
     return token
+
+
+def verify_gallery_sync_key(
+    header_key: str | None = Header(default=None, alias="X-GALLERY-SYNC-KEY"),
+) -> str:
+    """Authenticate the private IMS-to-face-service gallery sync channel."""
+    expected = settings.GALLERY_SYNC_KEY
+    if not expected or not header_key or not compare_digest(header_key, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid gallery sync credentials.",
+        )
+
+    return header_key

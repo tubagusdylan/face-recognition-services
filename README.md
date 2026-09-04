@@ -62,7 +62,12 @@ Variabel berikut dapat dikonfigurasi melalui berkas `.env` atau langsung di dala
 
 | Variabel | Tipe Data | Nilai Default | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| `API_KEY` | String | `secret-key-change-me` | Kunci API untuk mengamankan semua endpoint (kecuali `/health`). |
+| `API_KEY` | String | `secret-key-change-me` | Kunci API untuk endpoint face dan readiness (kecuali `/health`). |
+| `GALLERY_SYNC_KEY` | String | kosong | Kunci terpisah untuk endpoint internal replace gallery. Wajib di produksi. |
+| `GALLERY_STORE_PATH` | String | `./data/face-galleries.json` | Snapshot gallery atomic yang dipersistenkan. |
+| `GALLERY_MAX_AGE_SECONDS` | Integer | `900` | Umur maksimum gallery agar readiness dan identify tetap aktif. |
+| `DEFAULT_SITE_CODE` | String | `HOTEL-HADITH` | Site default untuk readiness/operator check. |
+| `MODEL_VERSION` | String | `buffalo_l-v1` | Metadata versi model pada response identify. |
 | `SIM_THRESHOLD` | Float | `0.80` | Batas minimum kecocokan wajah (Cosine Similarity) untuk dianggap "matched". |
 | `MIN_QUALITY_SCORE` | Float | `60.0` | Batas minimum skor kualitas wajah (0 - 100). |
 | `BLUR_THRESHOLD` | Float | `80.0` | Batas minimum kejelasan wajah (variansi Laplacian). Di bawah ini dianggap buram. |
@@ -389,6 +394,11 @@ Untuk mendeploy microservice ini di server VPS / Cloud produksi:
 3. Buat berkas `.env` produksi:
    ```env
    API_KEY=KunciKeamananSangatRahasiaDanPanjang123!!
+   GALLERY_SYNC_KEY=KunciBerbedaUntukSinkronisasiGallery123!!
+   GALLERY_STORE_PATH=/app/data/face-galleries.json
+   DEFAULT_SITE_CODE=HOTEL-HADITH
+   GALLERY_MAX_AGE_SECONDS=900
+   MODEL_VERSION=buffalo_l-v1
    SIM_THRESHOLD=0.80
    MIN_QUALITY_SCORE=60.0
    BLUR_THRESHOLD=80.0
@@ -428,3 +438,74 @@ server {
 }
 ```
 Dengan konfigurasi ini, Laravel dan aplikasi client lainnya dapat mengakses API secara aman via HTTPS.
+
+---
+
+## Kontrak Kiosk 1:N dan Sinkronisasi Gallery
+
+Kiosk tidak melakukan login employee dan tidak memilih aksi clock-in atau
+clock-out. IMS mengirim foto ke service ini setelah geofence dan aturan
+attendance diverifikasi di server IMS.
+
+### Readiness
+
+`GET /health` hanya memeriksa apakah proses hidup dan tidak membutuhkan API
+key. Gunakan `GET /health/ready` dengan `X-API-KEY` dan, bila perlu,
+`X-SITE-CODE` untuk release gate. Readiness memeriksa model InsightFace,
+liveness, capability `identify_face`, serta gallery site yang tidak kosong dan
+belum melewati `GALLERY_MAX_AGE_SECONDS`.
+
+### Identify face
+
+`POST /identify-face` menggunakan `multipart/form-data` dengan field `photo`.
+Request wajib membawa `X-API-KEY`, `X-SITE-CODE`, dan sebaiknya
+`X-REQUEST-ID`. Site scope berasal dari server IMS, bukan input langsung dari
+browser tablet.
+
+Response sukses selalu menjaga kontrak berikut:
+
+```json
+{
+  "matched": true,
+  "liveness": true,
+  "similarity": 0.91,
+  "employee_id": "123",
+  "reason_code": null,
+  "model_version": "buffalo_l-v1",
+  "gallery_version": "sha256..."
+}
+```
+
+`400/422` berarti foto tidak dapat diproses (misalnya tidak ada wajah,
+multiple faces, kualitas rendah, atau invalid image). `503` berarti model atau
+gallery belum siap. Tidak ada attendance yang dibuat oleh service face.
+
+### Replace gallery
+
+IMS mengirim snapshot lengkap ke endpoint internal berikut:
+
+`PUT /internal/v1/galleries/{site_code}`
+
+Endpoint ini hanya menerima `X-GALLERY-SYNC-KEY` dan payload berisi `version`
+serta `entries` dengan embedding 512 float. Index baru divalidasi dan dibangun
+sebelum file snapshot diganti secara atomic. Jika snapshot baru invalid, index
+terakhir yang valid tetap dipakai.
+
+File gallery berada di `GALLERY_STORE_PATH` dan harus dipasang pada volume
+persisten. Embedding tidak pernah ditulis ke log. Sinkronisasi lengkap dapat
+dijalankan dari IMS menggunakan `php artisan faces:sync-gallery --site=HOTEL-HADITH`
+dan dijadwalkan setiap lima menit untuk rekonsiliasi.
+
+### Environment produksi tambahan
+
+```env
+GALLERY_SYNC_KEY=gunakan-kunci-terpisah-dari-API_KEY
+GALLERY_STORE_PATH=/app/data/face-galleries.json
+DEFAULT_SITE_CODE=HOTEL-HADITH
+GALLERY_MAX_AGE_SECONDS=900
+MODEL_VERSION=buffalo_l-v1
+```
+
+Sebelum canary kiosk, periksa `/openapi.json`, `/health/ready`, dan lakukan
+satu gallery sync. Jangan menganggap HTTP `404` sebagai gangguan sementara:
+status itu berarti capability atau deployment contract belum tersedia.

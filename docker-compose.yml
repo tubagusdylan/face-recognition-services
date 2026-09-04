@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   face-api:
     build: .
@@ -7,10 +5,22 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - API_KEY=my_secure_api_key_123
-      - SIM_THRESHOLD=0.80
-      - MIN_QUALITY_SCORE=60.0
-      - BLUR_THRESHOLD=80.0
-      - BRIGHTNESS_THRESHOLD=50.0
-      - LIVENESS_THRESHOLD=0.60
+      API_KEY: ${API_KEY:?Set API_KEY in .env}
+      GALLERY_SYNC_KEY: ${GALLERY_SYNC_KEY:?Set GALLERY_SYNC_KEY in .env}
+      GALLERY_STORE_PATH: /app/data/face-galleries.json
+      DEFAULT_SITE_CODE: ${DEFAULT_SITE_CODE:-HOTEL-HADITH}
+      GALLERY_MAX_AGE_SECONDS: ${GALLERY_MAX_AGE_SECONDS:-900}
+      MODEL_VERSION: ${MODEL_VERSION:-buffalo_l-v1}
+      SIM_THRESHOLD: ${SIM_THRESHOLD:-0.80}
+      MIN_QUALITY_SCORE: ${MIN_QUALITY_SCORE:-60.0}
+      BLUR_THRESHOLD: ${BLUR_THRESHOLD:-80.0}
+      BRIGHTNESS_THRESHOLD: ${BRIGHTNESS_THRESHOLD:-50.0}
+      LIVENESS_THRESHOLD: ${LIVENESS_THRESHOLD:-0.60}
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: always

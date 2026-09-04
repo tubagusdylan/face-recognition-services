@@ -2,3 +2,7 @@
 .venv
 test_photos
 models
+data
+__pycache__/
+*.py[cod]
+.pytest_cache/

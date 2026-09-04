@@ -6,6 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     MODELS_ROOT=/app/models \
     API_KEY=secret-key-change-me \
+    GALLERY_STORE_PATH=/app/data/face-galleries.json \
+    DEFAULT_SITE_CODE=HOTEL-HADITH \
+    GALLERY_MAX_AGE_SECONDS=900 \
     SIM_THRESHOLD=0.80
 
 WORKDIR /app
@@ -27,6 +30,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 # Copy the rest of the application code
 COPY . /app/
+
+RUN mkdir -p /app/data && chmod 700 /app/data
 
 # Pre-download and cache model weights (buffalo_l and MiniFASNetV2) into the docker image layer.
 # This prevents downloading model files at container startup, ensuring instantaneous startup.
