@@ -1,7 +1,8 @@
 import os
+import time
 import numpy as np
 import cv2
-from insightface.app import FaceAnalysis
+from app.services.cpu_runtime import CpuFaceAnalysis
 from app.config.settings import settings
 from app.utils.logger import logger
 from app.utils.errors import (
@@ -39,11 +40,7 @@ class FaceService:
             )
 
         # Initialize the app with detection and recognition modules (skipping gender/age and 106-point landmarks)
-        self.app = FaceAnalysis(
-            name="buffalo_l",
-            root=settings.MODELS_ROOT,
-            allowed_modules=["detection", "recognition"]
-        )
+        self.app = CpuFaceAnalysis(root=settings.MODELS_ROOT)
         
         # ctx_id=-1 forces execution on CPU as required
         self.app.prepare(ctx_id=-1, det_size=(640, 640))
@@ -57,7 +54,13 @@ class FaceService:
         and extracts face properties including the 512-float embedding.
         """
         # 1. Detect faces
+        detection_started = time.perf_counter()
         faces = self.app.get(image)
+        logger.info(
+            "Face extraction: width=%s height=%s face_count=%s duration_ms=%.2f",
+            image.shape[1], image.shape[0], len(faces),
+            (time.perf_counter() - detection_started) * 1000,
+        )
         
         # 2. Validate face count
         if not faces or len(faces) == 0:

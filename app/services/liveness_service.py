@@ -3,6 +3,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 from app.config.settings import settings
+from app.services.cpu_runtime import session_options
 from app.utils.logger import logger
 
 class LivenessService:
@@ -30,7 +31,8 @@ class LivenessService:
         # Force CPU execution provider as per user requirement (support CPU only)
         self.session = ort.InferenceSession(
             model_path,
-            providers=["CPUExecutionProvider"]
+            providers=["CPUExecutionProvider"],
+            sess_options=session_options(),
         )
         self.input_name = self.session.get_inputs()[0].name
         self.output_name = self.session.get_outputs()[0].name

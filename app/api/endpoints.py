@@ -1,3 +1,5 @@
+import asyncio
+from starlette.concurrency import run_in_threadpool
 import json
 import time
 from fastapi import APIRouter, Depends, File, Header, UploadFile, Form, HTTPException, status
@@ -21,6 +23,23 @@ from app.utils.logger import logger
 
 router = APIRouter()
 gallery_store = GalleryStore()
+
+# One inference at a time per worker. Queue without blocking the event loop.
+inference_slot = asyncio.Semaphore(1)
+
+async def run_inference(operation, *args):
+    queued_at = time.perf_counter()
+    async with inference_slot:
+        started_at = time.perf_counter()
+        try:
+            return await run_in_threadpool(operation, *args)
+        finally:
+            logger.info(
+                "Inference timing: operation=%s queue_ms=%.2f compute_ms=%.2f",
+                operation.__name__, (started_at - queued_at) * 1000,
+                (time.perf_counter() - started_at) * 1000,
+            )
+
 
 # Startup reference time for uptime calculations
 START_TIME = time.time()
@@ -112,7 +131,7 @@ async def register_face(
         decoded_images.append(img)
         
     face_service = FaceService()
-    result = face_service.register_face(decoded_images)
+    result = await run_inference(face_service.register_face, decoded_images)
     
     return RegisterFaceResponse(**result)
 
@@ -150,7 +169,7 @@ async def verify_face(
     
     # 3. Perform verification
     face_service = FaceService()
-    result = face_service.verify_face(img, embedding_list)
+    result = await run_inference(face_service.verify_face, img, embedding_list)
     
     return VerifyFaceResponse(**result)
 
@@ -180,7 +199,7 @@ async def identify_face(
 
     photo_content = await photo.read()
     image = validate_and_decode_image(photo.filename or "capture.jpg", photo_content)
-    result = FaceService().identify_face(image, gallery)
+    result = await run_inference(FaceService().identify_face, image, gallery)
     response = IdentifyFaceResponse(
         matched=bool(result["matched"]),
         liveness=bool(result["liveness"]),

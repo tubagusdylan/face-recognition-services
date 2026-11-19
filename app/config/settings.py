@@ -1,4 +1,5 @@
 import os
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
     # Liveness thresholds
     LIVENESS_THRESHOLD: float = float(os.getenv("LIVENESS_THRESHOLD", 0.60))
     
+    INFERENCE_THREADS: int = Field(default=2, ge=1, le=4)
+
     # Models path
     MODELS_ROOT: str = os.getenv("MODELS_ROOT", "./models")
 

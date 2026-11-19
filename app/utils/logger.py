@@ -17,7 +17,7 @@ logger = logging.getLogger("face_recog_api")
 
 class LoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        start_time = time.time()
+        start_time = time.perf_counter()
         
         # Log request start (exclude body to avoid logging image bytes)
         client_host = request.client.host if request.client else "unknown"
@@ -25,14 +25,14 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         
         try:
             response: Response = await call_next(request)
-            process_time = (time.time() - start_time) * 1000 # ms
+            process_time = (time.perf_counter() - start_time) * 1000 # ms
             logger.info(
                 f"Request completed: {request.method} {request.url.path} - "
                 f"Status: {response.status_code} - Duration: {process_time:.2f}ms"
             )
             return response
         except Exception as e:
-            process_time = (time.time() - start_time) * 1000 # ms
+            process_time = (time.perf_counter() - start_time) * 1000 # ms
             logger.error(
                 f"Request failed: {request.method} {request.url.path} - "
                 f"Error: {str(e)} - Duration: {process_time:.2f}ms"
