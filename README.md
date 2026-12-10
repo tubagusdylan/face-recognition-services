@@ -72,7 +72,7 @@ Variabel berikut dapat dikonfigurasi melalui berkas `.env` atau langsung di dala
 | `MIN_QUALITY_SCORE` | Float | `60.0` | Batas minimum skor kualitas wajah (0 - 100). |
 | `BLUR_THRESHOLD` | Float | `80.0` | Batas minimum kejelasan wajah (variansi Laplacian). Di bawah ini dianggap buram. |
 | `BRIGHTNESS_THRESHOLD`| Float | `50.0` | Batas minimum rata-rata kecerahan wajah (0-255). Di bawah ini dianggap terlalu gelap. |
-| `LIVENESS_THRESHOLD` | Float | `0.60` | Batas minimum nilai probabilitas keaktifan wajah (liveness). |
+| `LIVENESS_THRESHOLD` | Float | `0.01` | Batas minimum nilai probabilitas keaktifan wajah (liveness). |
 | `MODELS_ROOT` | String | `./models` | Lokasi direktori penyimpanan model-model AI (`.onnx`). |
 
 ---
@@ -403,7 +403,7 @@ Untuk mendeploy microservice ini di server VPS / Cloud produksi:
    MIN_QUALITY_SCORE=60.0
    BLUR_THRESHOLD=80.0
    BRIGHTNESS_THRESHOLD=50.0
-   LIVENESS_THRESHOLD=0.60
+   LIVENESS_THRESHOLD=0.01
    ```
 4. Jalankan build kontainer produksi:
    ```bash

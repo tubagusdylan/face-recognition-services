@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     BRIGHTNESS_THRESHOLD: float = float(os.getenv("BRIGHTNESS_THRESHOLD", 50.0))
     
     # Liveness thresholds
-    LIVENESS_THRESHOLD: float = float(os.getenv("LIVENESS_THRESHOLD", 0.60))
+    LIVENESS_THRESHOLD: float = float(os.getenv("LIVENESS_THRESHOLD", 0.01))
     
     INFERENCE_THREADS: int = Field(default=2, ge=1, le=4)
 
